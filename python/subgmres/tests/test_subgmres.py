@@ -592,6 +592,23 @@ class StructuralInvariantTests(unittest.TestCase):
                 result.sub_norms_hist[i, :], atol=1e-7))
 
 
+class GivensEdgeCaseTests(unittest.TestCase):
+    def test_vanishing_diagonal_entry_in_the_givens_step(self):
+        # The matrix swaps the two components, so with b = e_1 the first
+        # Arnoldi step gives h_{1,1} = 0: the first iterate stagnates, and the
+        # second one solves the system. With sgn(0) = 0 the rotation would
+        # vanish and the triangular solve would break; sgn(0) := 1 keeps it
+        # unitary.
+        b = np.array([1.0, 0.0])
+        for A in (np.array([[0.0, 1.0], [1.0, 0.0]]), np.array([[0.0, 1j], [1j, 0.0]])):
+            with self.subTest(dtype=A.dtype):
+                result = subgmres(A, b, rtol=1e-10, maxiter=2)
+                self.assertEqual(result.flag, 0)
+                self.assertEqual(result.iter, 2)
+                self.assertTrue(np.all(np.isfinite(result.x)))
+                self.assertLessEqual(np.linalg.norm(result.x - np.linalg.solve(A, b)), 1e-12)
+
+
 class ErrorHandlingTests(unittest.TestCase):
     def test_non_hermitian_inner_product_raises(self):
         rng = np.random.default_rng(4)

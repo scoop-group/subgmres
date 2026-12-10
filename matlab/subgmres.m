@@ -410,7 +410,7 @@ c = zeros(maxiter, 1);
 s = zeros(maxiter, 1);
 theta = zeros(nSubvectors,1);
 
-%% Main loop (lines 11-43)
+%% Main loop (lines 11-45)
 while (~done)
 
 	% Check total residual M-inverse-norm for convergence (line 12).
@@ -482,12 +482,12 @@ while (~done)
 	% a (numerically) invariant subspace of A P^{-1}, meaning GMRES has converged
 	if (abs(H(iter+1,iter)) < 10*eps)
 
-		%% Observe that the new Arnoldi vector is numerically zero (lines 22-25)
+		%% Observe that the new Arnoldi vector is numerically zero (lines 22-27)
 		% V(:,iter+1) and W(:,iter+1) are already zero in the preallocated arrays.
 		psi = zeros(nSubvectors,1);
 		theta = zeros(nSubvectors,1);
 
-		%% Apply previous Givens rotations (lines 26-30)
+		%% Apply previous Givens rotations (lines 28-32)
 		for j = 1:iter-1
 			xi1 = RH(j,iter);
 			xi2 = RH(j+1,iter);
@@ -495,14 +495,14 @@ while (~done)
 			RH(j+1,iter) = - conj(s(j)) * xi1 + conj(c(j)) * xi2;
 		end
 
-		%% Calculate new Givens rotations (lines 31-34)
+		%% Calculate new Givens rotations (lines 33-36)
 		c(iter) = 1;
 		s(iter) = 0;
 		RH(iter+1,iter) = 0;
 
 	else
 
-		%% Normalize the new Arnoldi vector (lines 22-25)
+		%% Normalize the new Arnoldi vector (lines 22-27)
 		psi = psi / sum(psi);
 		V(:,iter+1) = vnew / H(iter+1,iter);
 		W(:,iter+1) = wnew / H(iter+1,iter);
@@ -510,7 +510,7 @@ while (~done)
 			theta(i) = m(ix{i}).' * conj(W(ix{i},iter+1));
 		end
 
-		%% Apply previous Givens rotations (lines 26-30)
+		%% Apply previous Givens rotations (lines 28-32)
 		for j = 1:iter-1
 			xi1 = RH(j,iter);
 			xi2 = RH(j+1,iter);
@@ -518,9 +518,14 @@ while (~done)
 			RH(j+1,iter) = - conj(s(j)) * xi1 + conj(c(j)) * xi2;
 		end
 
-		%% Calculate new Givens rotations (lines 31-34)
+		%% Calculate new Givens rotations (lines 33-36)
 		alpha = sqrt(abs(RH(iter,iter))^2 + abs(RH(iter+1,iter))^2);
+		% sgn(0) := 1 as in the paper; MATLAB's sign(0) = 0 would zero the
+		% rotation and break the triangular factor when RH(iter,iter) = 0
 		sign_x1 = sign(RH(iter,iter));
+		if sign_x1 == 0
+			sign_x1 = 1;
+		end
 		c(iter) = abs(RH(iter,iter)) / alpha;
 		s(iter) = sign_x1 * conj(RH(iter+1,iter)) / alpha;
 		RH(iter,iter) = sign_x1 * alpha;
@@ -528,7 +533,7 @@ while (~done)
 
 	end
 
-	%% Update the (partial) residual norms (lines 35-41)
+	%% Update the (partial) residual norms (lines 37-43)
 	% gIter holds g(iter) as it stood before this iteration's update; both g(iter)
 	% and g(iter+1) below are derived from it, so it must be read before either write.
 	gIter = g(iter);
@@ -545,7 +550,7 @@ while (~done)
 	if (need_RsubnormsHIST)
 		RsubnormsHIST(:,iter+1) = eta;
 	end
-	% Reconstruct the current iterate (lines 42-43). The residual history needs
+	% Reconstruct the current iterate (lines 44-45). The residual history needs
 	% x as well, to evaluate b - A*x below, so the reconstruction is driven by
 	% either request and only the storing is gated on XHIST. The distinction
 	% matters now that isargout decides the two independently: were the
@@ -589,7 +594,7 @@ if (need_XHIST), XHIST = XHIST(:,1:iter+1); end
 if (need_RHIST), RHIST = RHIST(:,1:iter+1); end
 if (need_RsubnormsHIST), RsubnormsHIST = RsubnormsHIST(:,1:iter+1); end
 
-%% Reconstruct the final iterate and residual (lines 42-43)
+%% Reconstruct the final iterate and residual (lines 44-45)
 if (iter > 0) && ~(need_XHIST || need_RHIST)
 	y = solveTriangular(RH(1:iter,1:iter), g(1:iter));
 	if have_preconditioner

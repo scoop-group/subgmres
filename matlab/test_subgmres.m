@@ -281,6 +281,21 @@ assert(~any(isnan(x)));
 [x,flag] = subgmres(A, b, [], 1e-14, [], 1, [], []);
 assert(flag == 1);
 
+%% Givens step with a vanishing diagonal entry: sgn(0) := 1 (stagnation example).
+% The matrix swaps the two components, so with b = e_1 the first Arnoldi step
+% gives h_{1,1} = 0: the first iterate stagnates, and the second one solves the
+% system. With sgn(0) = 0 the rotation would vanish and the solve would break.
+swapMatrices = {[0 1; 1 0], [0 1i; 1i 0]};
+for iSwap = 1:numel(swapMatrices)
+	Aswap = swapMatrices{iSwap};
+	bswap = [1; 0];
+	[xSwap,flagSwap,~,iterSwap] = subgmres(Aswap, bswap, [], 1e-10, [], 2, [], []);
+	assert(flagSwap == 0);
+	assert(iterSwap == 2);
+	assert(all(isfinite(xSwap)));
+	assert(norm(xSwap - Aswap \ bswap) <= 1e-12);
+end
+
 
 %% Subvector partitions given as explicit, non-contiguous index sets.
 % The starting-index form of ix implies contiguity; the cell-array form does

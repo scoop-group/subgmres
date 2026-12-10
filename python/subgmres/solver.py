@@ -75,10 +75,11 @@ class SubGMRESResult:
 
 
 def _sign(z):
-    # MATLAB's sign(z) for complex z is z/abs(z) (0 at z == 0), unlike
-    # numpy.sign which for complex input returns the sign of the real part.
+    # sgn(z) = z/abs(z) as in the paper, unlike numpy.sign which for complex
+    # input returns the sign of the real part. sgn(0) := 1, so that the Givens
+    # rotation stays unitary when the diagonal entry it acts on vanishes.
     az = abs(z)
-    return z / az if az != 0 else 0 * z
+    return z / az if az != 0 else 1 + 0 * z
 
 
 def _assert_real(z, description):
@@ -337,7 +338,7 @@ def subgmres(
     relative_tol[np.isnan(relative_tol)] = np.inf
     tol = np.minimum(relative_tol, atol_full)
 
-    ## Main loop (lines 11-43). k is the 0-based column index of the vector
+    ## Main loop (lines 11-45). k is the 0-based column index of the vector
     ## being extended this iteration (k = MATLAB's `iter` - 1): this
     ## iteration reads V[:, k] and fills V[:, k+1] from it.
     while True:
@@ -399,41 +400,41 @@ def subgmres(
         ## i.e. GMRES has converged.
         if abs(H[k + 1, k]) < 10 * np.finfo(float).eps:
 
-            ## New Arnoldi vector is numerically zero (lines 22-25). V[:,
+            ## New Arnoldi vector is numerically zero (lines 22-27). V[:,
             ## k+1] and W[:, k+1] are already zero in the preallocated
             ## arrays.
             psi = np.zeros(n_sub)
             theta = np.zeros(n_sub)
 
-            ## Apply previous Givens rotations (lines 26-30).
+            ## Apply previous Givens rotations (lines 28-32).
             for j in range(k):
                 xi1 = RH[j, k]
                 xi2 = RH[j + 1, k]
                 RH[j, k] = c[j] * xi1 + s[j] * xi2
                 RH[j + 1, k] = -np.conj(s[j]) * xi1 + np.conj(c[j]) * xi2
 
-            ## New Givens rotation (lines 31-34).
+            ## New Givens rotation (lines 33-36).
             c[k] = 1
             s[k] = 0
             RH[k + 1, k] = 0
 
         else:
 
-            ## Normalize the new Arnoldi vector (lines 22-25).
+            ## Normalize the new Arnoldi vector (lines 22-27).
             psi = psi / np.sum(psi)
             V[:, k + 1] = vnew / H[k + 1, k]
             W[:, k + 1] = wnew / H[k + 1, k]
             for i, idx in enumerate(sub_ix):
                 theta[i] = m[idx] @ np.conj(W[idx, k + 1])
 
-            ## Apply previous Givens rotations (lines 26-30).
+            ## Apply previous Givens rotations (lines 28-32).
             for j in range(k):
                 xi1 = RH[j, k]
                 xi2 = RH[j + 1, k]
                 RH[j, k] = c[j] * xi1 + s[j] * xi2
                 RH[j + 1, k] = -np.conj(s[j]) * xi1 + np.conj(c[j]) * xi2
 
-            ## New Givens rotation (lines 31-34).
+            ## New Givens rotation (lines 33-36).
             alpha = np.sqrt(np.abs(RH[k, k]) ** 2 + np.abs(RH[k + 1, k]) ** 2)
             sign_x1 = _sign(RH[k, k])
             c[k] = np.abs(RH[k, k]) / alpha
@@ -441,7 +442,7 @@ def subgmres(
             RH[k, k] = sign_x1 * alpha
             RH[k + 1, k] = 0
 
-        ## Update the (partial) residual norms (lines 35-41). g_iter holds
+        ## Update the (partial) residual norms (lines 37-43). g_iter holds
         ## g[k] as it stood before this iteration's update; both g[k] and
         ## g[k+1] below derive from it, so it must be read before either
         ## write.
@@ -461,7 +462,7 @@ def subgmres(
         ## Store the iteration history.
         if need_sub_norms_hist:
             sub_norms_hist[:, k + 1] = eta
-        ## Reconstruct the current iterate (lines 42-43). This is needed
+        ## Reconstruct the current iterate (lines 44-45). This is needed
         ## whenever the iterate history OR the residual history is requested,
         ## since the residual r = b - A x below depends on the current x. Only
         ## the storing is gated on need_x_hist; requesting r_hist alone must
@@ -506,7 +507,7 @@ def subgmres(
     if need_sub_norms_hist:
         sub_norms_hist = sub_norms_hist[:, : n_iter + 1]
 
-    ## Reconstruct the final iterate and residual (lines 42-43), unless
+    ## Reconstruct the final iterate and residual (lines 44-45), unless
     ## already up to date from the history bookkeeping above.
     if n_iter > 0 and not (need_x_hist or need_r_hist):
         y = scipy.linalg.solve_triangular(RH[:n_iter, :n_iter], g[:n_iter], lower=False)
